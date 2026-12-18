@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag to publish (for example v1.4.0)"
+        description: "Release tag to publish (for example v1.4.1)"
         required: true
-        default: "v1.4.0"
+        default: "v1.4.1"
 
 permissions:
   contents: write
@@ -35,18 +35,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run tests, lint and build APKs
+      - name: Run tests, lint and build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew test lint assembleDebug assembleRelease
+          ./gradlew test lint assembleDebug
 
-      - name: Upload APK artifacts
+      - name: Prepare release APK
+        run: |
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/Video-Live-Wallpaper.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Video-Live-Wallpaper-v1.4.0-APKs
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+          name: Video-Live-Wallpaper-v1.4.1
+          path: release-assets/Video-Live-Wallpaper.apk
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -57,4 +60,4 @@ jobs:
           target_commitish: main
           name: Video Live Wallpaper ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
           generate_release_notes: true
-          files: app/build/outputs/apk/release/*.apk
+          files: release-assets/Video-Live-Wallpaper.apk

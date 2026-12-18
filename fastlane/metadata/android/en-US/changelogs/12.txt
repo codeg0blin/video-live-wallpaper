@@ -1,0 +1,1 @@
+GitHub Releases now provide the installable Android APK asset.\nThe README download link points to this fork's latest release.\n
