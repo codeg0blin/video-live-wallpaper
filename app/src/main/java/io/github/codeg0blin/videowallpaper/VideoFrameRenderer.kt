@@ -12,6 +12,7 @@ import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.util.Log
 import android.view.Surface
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns an EGL context/surface bound to a wallpaper's raw Surface, so we can
@@ -96,12 +97,11 @@ class VideoFrameRenderer {
     private var lastViewportHeight: Int = 0
     private var lastScalingMode: ScalingMode? = null
 
-    // Set when a new frame has arrived and not yet been drawn. Chunk 2 only
-    // logs on this; drawing happens in a later chunk. Volatile because
-    // onFrameAvailable fires on an arbitrary binder thread, not our render
-    // thread.
-    @Volatile
-    private var frameAvailable: Boolean = false
+    // Set when a new frame has arrived and not yet been drawn. Atomic
+    // because onFrameAvailable fires on an arbitrary binder thread, not our
+    // render thread, and drawFrame must clear the flag before consuming the
+    // frame so a frame arriving during updateTexImage() can't be missed.
+    private val frameAvailable = AtomicBoolean(false)
 
     /**
      * Optional external hook called whenever a new frame arrives (same
@@ -230,7 +230,7 @@ class VideoFrameRenderer {
             // line here was pure diagnostic overhead (disk/logcat writes
             // dozens of times a second, forever) useful only while
             // confirming the pipeline worked during development.
-            frameAvailable = true
+            frameAvailable.set(true)
             onFrameAvailableListener?.invoke()
         }
         videoSurfaceTexture = surfaceTexture
@@ -268,10 +268,9 @@ class VideoFrameRenderer {
         val texture = videoSurfaceTexture ?: return
         if (shaderProgram == 0) return
 
-        if (frameAvailable) {
+        if (frameAvailable.getAndSet(false)) {
             texture.updateTexImage()
             texture.getTransformMatrix(texMatrix)
-            frameAvailable = false
         }
 
         if (videoWidth != lastVideoWidth || videoHeight != lastVideoHeight ||
